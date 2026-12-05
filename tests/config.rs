@@ -69,6 +69,15 @@ fn outside_an_application_the_defaults_apply() {
     assert!(!AttributesConfig::current().strict.0);
 }
 
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    let error = attributes_for_rust_laravel::attributes().await.err();
+    assert!(
+        error.is_some_and(|error| error.to_string().contains("needs a running Laravel Rust application")),
+        "attributes() must refuse outside an app"
+    );
+}
+
 #[test]
 #[should_panic(expected = "ATTRIBUTES_STRICT")]
 fn a_switch_typo_stops_the_app() {

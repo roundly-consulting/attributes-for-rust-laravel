@@ -82,7 +82,7 @@ impl AttributesManager {
     /// The application's manager (the provider registers it next to `dyn AttributesApi`), so the
     /// actions a host builds share its definitions and actor resolver.
     pub(crate) async fn resolved() -> laravel::Result<laravel::container::Inject<Self>> {
-        laravel::resolve::<Self>().await
+        package_toolkit_for_rust_laravel::app::resolve::<Self>().await
     }
 
     async fn row(owner: &Owner, name: &str) -> Result<Option<Attribute>, AttributesError> {

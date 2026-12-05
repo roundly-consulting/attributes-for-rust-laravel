@@ -9,9 +9,10 @@ use crate::error::AttributesError;
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application (never a panic), or the container's error when the provider isn't registered.
 pub async fn attributes() -> laravel::Result<Inject<dyn AttributesApi>> {
-    laravel::resolve::<dyn AttributesApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn AttributesApi>().await
 }
 
 /// [`attributes()`], with the package's error.

@@ -1,6 +1,7 @@
 //! The console commands, with the PHP twin's names, arguments, options and messages.
 
 use laravel::console::{Console, command};
+use package_toolkit_for_rust_laravel::reference::parse_int_key;
 
 use crate::actions::cutoff;
 use crate::config::AttributesConfig;
@@ -19,8 +20,9 @@ pub async fn list(
     owner_id: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let rows = match owner_id.trim().parse::<i64>() {
-        Ok(id) => {
+    // Only the canonical spelling names a key: `05`, `+5` and ` 5` aren't row 5.
+    let rows = match parse_int_key(&owner_id) {
+        Some(id) => {
             Attribute::query()
                 .filter(
                     Attribute::kept()
@@ -31,7 +33,7 @@ pub async fn list(
                 .get()
                 .await?
         }
-        Err(_) => Vec::new(),
+        None => Vec::new(),
     };
     if rows.is_empty() {
         console.info(format!("No attributes found for [{owner_type}#{owner_id}]."));

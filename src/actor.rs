@@ -7,7 +7,7 @@
 use std::fmt;
 use std::sync::{Arc, RwLock};
 
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::AttributesError;
 
@@ -61,11 +61,7 @@ pub(crate) async fn named<T>(actor: Option<ModelRef>, work: impl Future<Output =
 /// The actor, refused unless its key is a positive integer (the revision's `actor_id` column is
 /// a `bigint`).
 pub(crate) fn checked(actor: ModelRef) -> Result<ModelRef, AttributesError> {
-    let saved = match &actor.id {
-        RefKey::Int(id) => *id > 0,
-        RefKey::String(id) => id.parse::<i64>().is_ok_and(|id| id > 0),
-    };
-    if saved {
+    if actor.int_key().is_some_and(|id| id > 0) {
         Ok(actor)
     } else {
         Err(AttributesError::InvalidActor {
@@ -76,10 +72,7 @@ pub(crate) fn checked(actor: ModelRef) -> Result<ModelRef, AttributesError> {
 
 /// The actor's integer key.
 pub(crate) fn key(actor: &ModelRef) -> Option<i64> {
-    match &actor.id {
-        RefKey::Int(id) => Some(*id),
-        RefKey::String(id) => id.parse().ok(),
-    }
+    actor.int_key()
 }
 
 #[cfg(test)]
@@ -109,5 +102,13 @@ mod tests {
         assert!(format!("{actors:?}").contains("false"));
         assert_eq!(key(&ModelRef::new("user", "7")), Some(7));
         assert!(checked(ModelRef::new("user", "7")).is_ok());
+    }
+
+    #[test]
+    fn only_a_canonical_key_names_an_actor() {
+        for spelling in ["05", "+5", " 5", "5 ", "-5"] {
+            assert_eq!(key(&ModelRef::new("user", spelling)), None, "{spelling:?}");
+            assert!(checked(ModelRef::new("user", spelling)).is_err(), "{spelling:?}");
+        }
     }
 }

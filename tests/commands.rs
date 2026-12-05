@@ -50,6 +50,15 @@ async fn the_list_says_when_there_is_nothing(app: Application) -> laravel::Resul
         .await
         .assert_successful()
         .assert_error_output_contains("No attributes found for [product#999].");
+    // Only the canonical spelling names a key: `05` and ` 5` aren't row 5.
+    let product: Product = common::product().await?;
+    product.attach_attribute("rating", 5).await?;
+    for spelling in [format!("0{}", product.id), format!("+{}", product.id)] {
+        app.command(&format!("attributes:list product {spelling}"))
+            .await
+            .assert_successful()
+            .assert_error_output_contains(&format!("No attributes found for [product#{spelling}]."));
+    }
     app.command("attributes:list product abc")
         .await
         .assert_successful()

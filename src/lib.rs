@@ -73,3 +73,9 @@ pub use resources::{AttributeRevisionResource, REVISION_ACTOR_ROLE};
 pub use unique::ScopeValue;
 pub use value::{AttributeType, AttributeValue};
 pub use writer::AttributeWriter;
+
+// Hosts pass host models (`ModelRef`), implement the contract (`async_trait`) and read the enums'
+// labels (`Helpers`) without adding the toolkit or the enums crate themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
