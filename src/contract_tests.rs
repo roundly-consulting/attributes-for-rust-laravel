@@ -58,13 +58,6 @@ fn output(value: &AttributeValue) -> Value {
     }
 }
 
-/// Where Rust knowingly differs from the PHP fixture, by (input, type).
-fn deviation(input: &Value, kind: &str) -> bool {
-    // Carbon reads `1e3` as a timestamp through PHP's float parsing; Rust refuses exponent forms
-    // as dates (port.md, deviations).
-    input["value"] == json!("1e3") && kind == "datetime"
-}
-
 #[test]
 fn every_input_stores_as_the_php_twin_stores_it() {
     let fixture = golden("casts.json");
@@ -83,9 +76,6 @@ fn every_input_stores_as_the_php_twin_stores_it() {
             continue;
         };
         for (kind, expected) in stored {
-            if deviation(&write["input"], kind) {
-                continue;
-            }
             let kind_type = AttributeType::from_name(kind).unwrap_or_else(|| panic!("type {kind}"));
             let actual = match casting::plain(&value, Some(kind_type)) {
                 Ok(stored) => json!({ "ok": stored.value }),
@@ -97,8 +87,9 @@ fn every_input_stores_as_the_php_twin_stores_it() {
 }
 
 #[test]
-fn the_deviation_refuses_instead() {
-    assert!(casting::plain(&"1e3".into(), Some(AttributeType::DateTime)).is_err());
+fn an_exponent_number_is_a_timestamp_as_carbon_reads_it() {
+    let stored = casting::plain(&"1e3".into(), Some(AttributeType::DateTime)).map(|stored| stored.value);
+    assert_eq!(stored.ok().flatten().as_deref(), Some("1970-01-01T00:00:04+00:00"));
 }
 
 #[test]

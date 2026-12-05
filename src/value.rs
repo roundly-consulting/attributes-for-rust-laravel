@@ -197,9 +197,9 @@ pub(crate) fn iso8601(date: &ZonedDateTime) -> String {
 }
 
 /// A date string as the PHP twin reads one: a numeric string that isn't plain digits is a Unix
-/// timestamp (Carbon's rule); otherwise an ISO 8601 / RFC 3339 instant, or a `Y-m-d` date with an
-/// optional `H:i:s` time (UTC, Laravel Rust's only time zone). `strtotime`'s relative forms
-/// (`next monday`) aren't read.
+/// timestamp (Carbon's rule, exponent forms included: see [`exponent_timestamp`]); otherwise an
+/// ISO 8601 / RFC 3339 instant, or a `Y-m-d` date with an optional `H:i:s` time (UTC, Laravel
+/// Rust's only time zone). `strtotime`'s relative forms (`next monday`) aren't read.
 pub(crate) fn parse_datetime(text: &str) -> Option<Timestamp> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -208,13 +208,16 @@ pub(crate) fn parse_datetime(text: &str) -> Option<Timestamp> {
     let plain_digits = trimmed.len() <= 14 && trimmed.bytes().all(|byte| byte.is_ascii_digit()) && trimmed == text;
     if php::is_numeric(text) && !plain_digits {
         if trimmed.contains(['e', 'E']) {
-            return None;
+            return exponent_timestamp(trimmed);
         }
         let seconds = php::float_cast(text);
         // Whole microseconds, as Carbon keeps them.
         #[allow(clippy::cast_possible_truncation)]
         let micros = (seconds * 1_000_000.0).round() as i64;
         return Timestamp::from_microsecond(micros).ok();
+    }
+    if plain_digits {
+        return compact_date(trimmed);
     }
     if let Ok(instant) = trimmed.parse::<Timestamp>() {
         return Some(instant);
@@ -230,6 +233,55 @@ pub(crate) fn parse_datetime(text: &str) -> Option<Timestamp> {
         .ok()
         .and_then(|date| date.to_zoned_datetime(TimeZone::UTC).ok())
         .map(|zoned| zoned.timestamp())
+}
+
+/// Compact digits as `strtotime` reads them: `Ymd` (`20260304`) or `YmdHis` (`20260304050607`),
+/// in UTC. Other digit runs (`2026`, a 10-digit timestamp without `@`) are no date here.
+fn compact_date(digits: &str) -> Option<Timestamp> {
+    let datetime = match digits.len() {
+        8 => civil::Date::strptime("%Y%m%d", digits)
+            .ok()?
+            .to_datetime(civil::Time::midnight()),
+        14 => civil::DateTime::strptime("%Y%m%d%H%M%S", digits).ok()?,
+        _ => return None,
+    };
+    datetime
+        .to_zoned_datetime(TimeZone::UTC)
+        .ok()
+        .map(|zoned| zoned.timestamp())
+}
+
+/// Laravel's `date` rule on text: `strtotime` reads it and `date_parse` finds a whole calendar
+/// date. A numeric string passes only as compact `Ymd` / `YmdHis` digits: a timestamp or an
+/// exponent number (`-5.5`, `1e3`) fails the rule although Carbon would store it.
+pub(crate) fn passes_date_rule(text: &str) -> bool {
+    if php::is_numeric(text) {
+        return compact_date(text.trim()).is_some();
+    }
+    parse_datetime(text).is_some()
+}
+
+/// `Carbon::parse` of a numeric string with an exponent (`1e3`): Carbon reads a numeric string as
+/// `@<string>`, and PHP's parser takes `@<mantissa>` as the timestamp and the exponent's digits as
+/// seconds added in the mantissa's direction, the exponent's own sign ignored. So `1e3` and
+/// `1e-3` are `00:00:04`, `-1e3` is `23:59:56` the day before. An exponent past `u32` is refused.
+fn exponent_timestamp(number: &str) -> Option<Timestamp> {
+    let (mantissa, exponent) = number.split_once(['e', 'E'])?;
+    let seconds: f64 = mantissa.parse().ok()?;
+    let added: f64 = exponent.trim_start_matches(['+', '-']).parse::<u32>().ok()?.into();
+    let total = if mantissa.starts_with('-') {
+        seconds - added
+    } else {
+        seconds + added
+    };
+    let micros = (total * 1_000_000.0).round();
+    if !micros.is_finite() || micros.abs() > 9.0e18 {
+        return None;
+    }
+    // Finite and in range, so the cast is exact to the microsecond.
+    #[allow(clippy::cast_possible_truncation)]
+    let micros = micros as i64;
+    Timestamp::from_microsecond(micros).ok()
 }
 
 /// An attribute's value: what a write takes and a read returns.
@@ -379,7 +431,7 @@ impl AttributeValue {
     }
 
     /// `(string) $value` for a scalar, a bool as `1`/`0`, a date in its own offset.
-    fn php_string(&self) -> String {
+    pub(crate) fn php_string(&self) -> String {
         match self {
             Self::Null => String::new(),
             Self::Bool(flag) => if *flag { "1" } else { "0" }.to_owned(),
@@ -582,7 +634,52 @@ mod tests {
     fn dates_parse_like_carbon() {
         assert_eq!(parse_datetime(" ").map(Timestamp::as_second), None);
         assert_eq!(parse_datetime("-5.5").map(Timestamp::as_second), Some(-5));
-        assert_eq!(parse_datetime("1e3"), None);
+        // Carbon reads an exponent number as `@<mantissa>` plus the exponent's digits in seconds.
+        let micros = |text: &str| parse_datetime(text).map(Timestamp::as_microsecond);
+        assert_eq!(micros("1e3"), Some(4_000_000));
+        assert_eq!(micros("1E3 "), Some(4_000_000));
+        assert_eq!(micros("1e-3"), Some(4_000_000));
+        assert_eq!(micros("+1e3"), Some(4_000_000));
+        assert_eq!(micros("-1e3"), Some(-4_000_000));
+        assert_eq!(micros("-1.5e3"), Some(-4_500_000));
+        assert_eq!(micros("1.5e3"), Some(4_500_000));
+        assert_eq!(micros(".5e1"), Some(1_500_000));
+        assert_eq!(micros(" 0e5"), Some(5_000_000));
+        assert_eq!(micros("-0e1"), Some(-1_000_000));
+        assert_eq!(micros("1e100"), Some(101_000_000));
+        assert_eq!(micros("1e3x"), None);
+        // Compact `Ymd` / `YmdHis` digits are dates; other plain digits aren't.
+        assert_eq!(micros("20260304"), Some(1_772_582_400_000_000));
+        assert_eq!(micros("20260304050607"), Some(1_772_600_767_000_000));
+        assert_eq!(micros("20261304"), None);
+        assert_eq!(micros("1700000000"), None);
+    }
+
+    #[test]
+    fn the_date_rule_follows_laravel() {
+        for text in [
+            "2026-03-04",
+            " 2026-03-04",
+            "2026-03-04T05:06:07Z",
+            "20260304",
+            "20260304 ",
+            "20260304050607",
+        ] {
+            assert!(passes_date_rule(text), "{text:?} should pass");
+        }
+        for text in [
+            "1e3",
+            " 1e3",
+            "-5.5",
+            "1.5",
+            "1700000000",
+            "2026",
+            "2026-13-01",
+            "nope",
+            "",
+        ] {
+            assert!(!passes_date_rule(text), "{text:?} should fail");
+        }
         assert_eq!(
             parse_datetime("2026-03-04T05:06:07").map(Timestamp::as_second),
             Some(1_772_600_767)

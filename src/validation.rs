@@ -10,7 +10,7 @@ use crate::casting;
 use crate::definition::AttributeDefinition;
 use crate::error::AttributesError;
 use crate::php;
-use crate::value::{AttributeType, AttributeValue, parse_datetime};
+use crate::value::{AttributeType, AttributeValue, passes_date_rule};
 
 /// Laravel's rule for a type, checked against the value as given (not its JSON form).
 struct TypeRule {
@@ -46,8 +46,9 @@ impl TypeRule {
             AttributeType::Array => matches!(value, AttributeValue::Array(_)),
             AttributeType::DateTime => match value {
                 AttributeValue::DateTime(_) => true,
-                AttributeValue::String(text) => parse_datetime(text).is_some(),
-                AttributeValue::Int(_) | AttributeValue::Float(_) => value.date().is_some(),
+                AttributeValue::String(text) => passes_date_rule(text),
+                // `strtotime` reads the number's string form.
+                AttributeValue::Int(_) | AttributeValue::Float(_) => passes_date_rule(&value.php_string()),
                 _ => false,
             },
         }
@@ -256,7 +257,10 @@ mod tests {
         assert!(!rule(AttributeType::Float, true.into()));
         assert!(rule(AttributeType::Boolean, 0.into()));
         assert!(!rule(AttributeType::Boolean, 2.5.into()));
-        assert!(rule(AttributeType::DateTime, 5.5.into()));
+        assert!(!rule(AttributeType::DateTime, 5.5.into()));
+        assert!(!rule(AttributeType::DateTime, 0.into()));
+        assert!(rule(AttributeType::DateTime, 20_260_304.into()));
+        assert!(!rule(AttributeType::DateTime, "1e3".into()));
         assert!(!rule(AttributeType::DateTime, true.into()));
         assert!(rule(
             AttributeType::DateTime,
