@@ -8,6 +8,8 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ### Added
 
+- `ModelRef`, `RefKey`, `async_trait` and the enums' `Helpers` are re-exported at the crate root.
+- CI runs the doctests.
 - `Owner::with_definitions`: an owner whose definitions depend on its own data (the PHP twin's
   per-instance `attributeDefinitions()`), as tickets' custom fields need.
 - Typed attributes on any model (`HasAttributes`): string, integer, float, boolean, array and
@@ -25,6 +27,15 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 - `laravel attributes:list` and `laravel attributes:prune`, and `AttributesFake` for tests.
 
 ### Fixed
+
+- Exponent numbers read as dates the way Carbon reads them (`1e3` is `1970-01-01T00:00:04Z`), and
+  compact `Ymd` / `YmdHis` digits are dates, matching the PHP twin.
+- The `datetime` type rule is Laravel's `date` rule: a timestamp or exponent number (`-5.5`, `1e3`,
+  an integer) fails it, as in PHP.
+- `attributes()` returns an error instead of panicking outside a running application.
+- Keys read from text count only in their canonical form: `attributes:list product 05` and a
+  `"05"` actor key no longer name key 5.
+- The provider's doc comment counts three migrations.
 
 - Hosts can build every public action: `from_container()` on each (sharing the provider's
   definitions and revision actor) and `PruneAttributes::new()`; the provider also binds the

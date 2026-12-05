@@ -30,8 +30,13 @@ actor. The twin of `attributes-for-laravel`, sharing its tables, stored format a
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add attributes-for-rust-laravel --features postgres   # or mysql, sqlite
+cargo add attributes-for-rust-laravel
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql`
+or `database-sqlite`) completes the build. `ModelRef`, `RefKey`, `async_trait` and the enums'
+`Helpers` are re-exported at the crate root.
 
 ## Usage
 
