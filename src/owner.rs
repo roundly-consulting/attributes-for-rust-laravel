@@ -237,6 +237,7 @@ impl<M: HasAttributes> OwnerModel for Typed<M> {
 #[derive(Clone)]
 pub struct Owner {
     model: Arc<dyn OwnerModel>,
+    definitions: Option<Arc<Vec<AttributeDefinition>>>,
 }
 
 impl Owner {
@@ -244,7 +245,17 @@ impl Owner {
     pub fn new<M: HasAttributes>(model: &M) -> Self {
         Self {
             model: Arc::new(Typed(model.clone())),
+            definitions: None,
         }
+    }
+
+    /// This owner with its own `definitions`, used in place of the model type's
+    /// [`HasAttributes::attribute_definitions`]: the PHP twin's per-instance
+    /// `attributeDefinitions()`, for owners whose definitions depend on their own data.
+    #[must_use]
+    pub fn with_definitions(mut self, definitions: Vec<AttributeDefinition>) -> Self {
+        self.definitions = Some(Arc::new(definitions));
+        self
     }
 
     /// The owner's morph name.
@@ -279,7 +290,10 @@ impl Owner {
 
     /// The model type's own definitions.
     pub(crate) fn definitions(&self) -> Vec<AttributeDefinition> {
-        self.model.definitions()
+        match &self.definitions {
+            Some(definitions) => definitions.as_ref().clone(),
+            None => self.model.definitions(),
+        }
     }
 
     /// Locks the owner's row (`select … for update`); `false` when it doesn't exist.

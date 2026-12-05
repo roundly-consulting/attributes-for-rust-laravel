@@ -8,6 +8,8 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ### Added
 
+- `Owner::with_definitions`: an owner whose definitions depend on its own data (the PHP twin's
+  per-instance `attributeDefinitions()`), as tickets' custom fields need.
 - Typed attributes on any model (`HasAttributes`): string, integer, float, boolean, array and
   datetime values in the PHP twin's tables and stored format.
 - Definitions with validation rules, defaults, required names, encryption at rest and unique
