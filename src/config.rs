@@ -37,8 +37,8 @@ pub struct AttributesConfig {
     #[env("ATTRIBUTES_PRUNE_AFTER_DAYS", default = "30")]
     pub prune_after_days: Ranged<0, { i64::MAX }>,
 
-    /// Deleting an owner through [`HasAttributes::delete_attributes`](crate::HasAttributes)
-    /// removes its attribute rows (`ATTRIBUTES_DELETE_WITH_OWNER`).
+    /// [`HasAttributes::purge_attributes`](crate::HasAttributes::purge_attributes), called when an
+    /// owner is deleted, removes its attribute rows (`ATTRIBUTES_DELETE_WITH_OWNER`).
     #[env("ATTRIBUTES_DELETE_WITH_OWNER", default = "true")]
     pub delete_with_owner: Flag,
 
