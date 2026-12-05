@@ -18,7 +18,7 @@ use crate::registry::AttributeRegistry;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
-/// Registers the package: config, the [`AttributesApi`] holding the global definitions, the two
+/// Registers the package: config, the [`AttributesApi`] holding the global definitions, the three
 /// migrations and the `attributes:list` / `attributes:prune` commands.
 ///
 /// ```ignore
