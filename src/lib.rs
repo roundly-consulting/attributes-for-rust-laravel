@@ -1,39 +1,75 @@
-//! Package Template for Laravel Rust.
+//! # Attributes for Laravel Rust
+//!
+//! Typed custom fields on any model: attach a `rating`, a `sku` or a `launched` date to a product
+//! without a migration per field. Values keep their type (string, integer, float, boolean, array,
+//! datetime), definitions add validation rules, defaults, required names, encryption at rest and
+//! unique values (per owner type, global, or within a scope such as a team), and every change can
+//! land in a revision history with its actor. The Rust twin of `attributes-for-laravel`: same
+//! tables, same stored format, same messages.
 //!
 //! The public API comes in three layers that run the same code:
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`attributes()`]: the facade stand-in, resolving the [`AttributesApi`] contract from the
+//!   container (a test can swap in [`AttributesFake`]);
+//! - [`AttributesManager`]: the contract's implementation, for dependency injection;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! Owner models opt in with one line, [`HasAttributes`]:
 //!
 //! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
+//! impl HasAttributes for Product {}
+//!
+//! product.attach_attribute("rating", 5).await?;
+//! let attrs = product.attrs().await?;
+//! attrs.set_many([AttributeData::new("sku", "ABC-1"), AttributeData::new("price", 9.9)]).await?;
+//! let rating = attrs.get("rating").await?.int();
 //! ```
 
-use laravel::container::Inject;
-
 pub mod actions;
+mod actor;
+mod casting;
+/// The `attributes:list` and `attributes:prune` console commands.
+pub mod commands;
 mod config;
 mod contract;
+mod data;
+mod definition;
+mod error;
+pub mod events;
 mod fake;
+mod handle;
+mod helper;
 mod manager;
+mod models;
+mod owner;
+mod php;
 mod provider;
+mod query;
+mod registry;
+mod resources;
+mod storage;
+mod unique;
+mod validation;
+mod value;
+mod writer;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+#[cfg(test)]
+mod contract_tests;
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+pub use actor::ActorResolver;
+pub use config::{AttributesConfig, Flag};
+pub use contract::AttributesApi;
+pub use data::AttributeData;
+pub use definition::{AttributeDefinition, ScopeResolver, UniqueScope};
+pub use error::AttributesError;
+pub use fake::{AttributesFake, RecordedWrite, Verb};
+pub use handle::OwnerAttributes;
+pub use helper::attributes;
+pub use manager::AttributesManager;
+pub use models::{Attribute, AttributeFactory, AttributeRevision, AttributeRevisionFactory, RevisionType};
+pub use owner::{HasAttributes, Owner};
+pub use provider::AttributesServiceProvider;
+pub use resources::{AttributeRevisionResource, REVISION_ACTOR_ROLE};
+pub use unique::ScopeValue;
+pub use value::{AttributeType, AttributeValue};
+pub use writer::AttributeWriter;

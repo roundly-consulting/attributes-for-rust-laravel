@@ -1,62 +1,50 @@
 //! The README's usage example, run as written.
 
-use std::sync::Arc;
+mod common;
 
+use attributes_for_rust_laravel::{AttributeData, AttributeDefinition, AttributeType, HasAttributes, UniqueScope};
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use laravel::validation::Rule;
+
+use common::Product;
 
 fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
+    common::app_with(
+        vec![
+            AttributeDefinition::new("rating", AttributeType::Integer).rules([Rule::min_value(1), Rule::max_value(5)]),
+            AttributeDefinition::new("sku", AttributeType::String).unique(UniqueScope::Global),
+        ],
+        &[],
+    )
 }
 
 #[laravel::test(app = create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let product: Product = common::product().await?;
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    // README: Usage
+    product.attach_attribute("rating", 5).await?;
+
+    let attrs = product.attrs().await?;
+    attrs
+        .set_many([AttributeData::new("sku", "ABC-1"), AttributeData::new("color", "red")])
+        .await?;
+
+    assert_eq!(attrs.get("rating").await?.int(), Some(5));
+    assert!(attrs.has("sku").await?);
+
+    let rated = Product::query()
+        .filter(Product::where_attribute("rating", 5).await?)
+        .get()
+        .await?;
+    assert_eq!(rated.len(), 1);
+
+    let error = product.attach_attribute("rating", 9).await.err();
+    assert_eq!(
+        error.map(|error| error.to_string()).as_deref(),
+        Some("Attribute [rating] failed validation: The rating field must not be greater than 5.")
+    );
+    // README end
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

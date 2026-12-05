@@ -1,7 +1,24 @@
 # Changelog
 
-All notable changes to `package-template-for-rust-laravel` are documented in this file. The format follows
+All notable changes to `attributes-for-rust-laravel` are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- Typed attributes on any model (`HasAttributes`): string, integer, float, boolean, array and
+  datetime values in the PHP twin's tables and stored format.
+- Definitions with validation rules, defaults, required names, encryption at rest and unique
+  values per owner type, globally or within a scope (a column or a resolver); per-model
+  definitions override global ones.
+- Reads, writes, `set_many`, `set_validated` (whole-set validation), `sync`, `forget`,
+  `forget_except`, meta, staged writes (`AttributeWriter`) and an optional whole-set mode.
+- Revision history with an actor (`by()` or a resolver), rendered by
+  `AttributeRevisionResource` without type paths.
+- Typed query scopes: `where_attribute`, `where_attribute_in`, `where_attribute_between`,
+  `where_attribute_null`, `where_has_attribute`, `order_by_attribute` and friends.
+- `AttributeAttached`, `AttributeDetached` and `AttributesSynced` events, after commit.
+- `laravel attributes:list` and `laravel attributes:prune`, and `AttributesFake` for tests.
+
