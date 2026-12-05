@@ -96,10 +96,15 @@ pub async fn prune(
         console.error("--days must be a whole number of days (0 or more).");
         return Ok(1);
     };
-    let count = Attribute::query()
-        .filter(Attribute::only_trashed() & Attribute::deleted_at.lt(Some(cutoff(laravel::now().timestamp(), days))))
-        .count()
-        .await?;
+    let count = match cutoff(laravel::now().timestamp(), days) {
+        Some(cutoff) => {
+            Attribute::query()
+                .filter(Attribute::only_trashed() & Attribute::deleted_at.lt(Some(cutoff)))
+                .count()
+                .await?
+        }
+        None => 0,
+    };
     if count == 0 {
         console.info("No attributes to prune.");
         return Ok(0);

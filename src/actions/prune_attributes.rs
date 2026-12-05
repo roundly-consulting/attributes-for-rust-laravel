@@ -21,7 +21,9 @@ impl PruneAttributes {
         let days = days
             .unwrap_or_else(|| AttributesConfig::current().prune_after_days.get())
             .max(0);
-        let cutoff = cutoff(laravel::now().timestamp(), days);
+        let Some(cutoff) = cutoff(laravel::now().timestamp(), days) else {
+            return Ok(0);
+        };
         Ok(Attribute::query()
             .filter(Attribute::only_trashed() & Attribute::deleted_at.lt(Some(cutoff)))
             .delete()
@@ -29,9 +31,25 @@ impl PruneAttributes {
     }
 }
 
-/// `days` before `now`, or the earliest instant when that is out of range.
-pub(crate) fn cutoff(now: Timestamp, days: i64) -> Timestamp {
+/// `days` before `now`; `None` when that reaches before year one, where no stored row can be (and
+/// which PostgreSQL can't bind).
+pub(crate) fn cutoff(now: Timestamp, days: i64) -> Option<Timestamp> {
+    let earliest: Timestamp = "0001-01-01T00:00:00Z".parse().ok()?;
     days.checked_mul(86_400)
         .and_then(|seconds| now.checked_sub(SignedDuration::from_secs(seconds)).ok())
-        .unwrap_or(Timestamp::MIN)
+        .filter(|cutoff| *cutoff >= earliest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_age_reaching_before_year_one_prunes_nothing() {
+        let now: Timestamp = "2026-03-01T00:00:00Z".parse().unwrap_or(Timestamp::UNIX_EPOCH);
+        assert_eq!(cutoff(now, 30), "2026-01-30T00:00:00Z".parse().ok());
+        // PostgreSQL can't bind an instant before 4713 BC; no stored row predates year one.
+        assert_eq!(cutoff(now, 3_000_000), None);
+        assert_eq!(cutoff(now, i64::MAX), None);
+    }
 }
