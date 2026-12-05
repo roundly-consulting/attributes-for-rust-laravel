@@ -22,3 +22,9 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 - `AttributeAttached`, `AttributeDetached` and `AttributesSynced` events, after commit.
 - `laravel attributes:list` and `laravel attributes:prune`, and `AttributesFake` for tests.
 
+### Fixed
+
+- Hosts can build every public action: `from_container()` on each (sharing the provider's
+  definitions and revision actor) and `PruneAttributes::new()`; the provider also binds the
+  concrete `AttributesManager`.
+- The `delete_with_owner` setting's docs name `HasAttributes::purge_attributes`.

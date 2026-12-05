@@ -67,8 +67,10 @@ impl ServiceProvider for AttributesServiceProvider {
         app.discover(env!("CARGO_CRATE_NAME"));
         reference::register_default(app);
         let registry = Arc::new(AttributeRegistry::with(self.definitions.iter().cloned()));
-        let manager = AttributesManager::new(registry, Arc::new(RevisionActor::default()));
-        app.instance_as(Arc::new(manager) as Arc<dyn AttributesApi>);
+        let manager = Arc::new(AttributesManager::new(registry, Arc::new(RevisionActor::default())));
+        // The concrete manager too, so hosts can build the actions (`from_container`).
+        app.instance_as(Arc::clone(&manager));
+        app.instance_as(manager as Arc<dyn AttributesApi>);
         if app.config().section::<AttributesConfig>().run_migrations {
             app.migrations().add(migrations());
         }

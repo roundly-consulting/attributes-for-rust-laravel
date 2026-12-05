@@ -412,3 +412,58 @@ async fn a_dotted_name_is_validated_as_one_name_in_a_set(app: Application) -> la
     product.attach_attribute("size.width", 9).await?;
     Ok(())
 }
+
+// Docs finding: every exported action is host-constructible and runs the manager's code.
+#[laravel::test(app = create)]
+async fn hosts_build_every_action_from_the_container(app: Application) -> laravel::Result<()> {
+    use attributes_for_rust_laravel::actions::{
+        AttachAttribute, AttachAttributes, AttachValidatedAttributes, DetachAttributes, DetachAttributesExcept,
+        PruneAttributes, SyncAttributeMeta, SyncAttributes,
+    };
+
+    let _ = &app;
+    let product: Product = common::product().await?;
+    let owner = Owner::new(&product);
+    AttachAttribute::from_container()
+        .await?
+        .execute(&owner, AttributeData::new("note", "hi"))
+        .await?;
+    AttachAttributes::from_container()
+        .await?
+        .execute(&owner, vec![AttributeData::new("color", "red")])
+        .await?;
+    AttachValidatedAttributes::from_container()
+        .await?
+        .execute(
+            &owner,
+            vec![AttributeData::new("note", "set"), AttributeData::new("rating", 4)],
+        )
+        .await?;
+    SyncAttributeMeta::from_container()
+        .await?
+        .execute(&owner, "color", Some(json!({"unit": "none"})))
+        .await?;
+    let attrs = product.attrs().await?;
+    assert_eq!(attrs.get("rating").await?, AttributeValue::Int(4));
+    assert_eq!(
+        DetachAttributes::from_container()
+            .await?
+            .execute(&owner, &["rating".to_owned()], false)
+            .await?,
+        1
+    );
+    assert_eq!(
+        DetachAttributesExcept::from_container()
+            .await?
+            .execute(&owner, &["note".to_owned()], false)
+            .await?,
+        ["color"]
+    );
+    SyncAttributes::from_container()
+        .await?
+        .execute(&owner, vec![AttributeData::new("note", "synced")], true)
+        .await?;
+    assert_eq!(attrs.keys().await?, ["note"]);
+    assert_eq!(PruneAttributes::new().execute(Some(0)).await?, 0);
+    Ok(())
+}

@@ -19,6 +19,16 @@ pub struct DetachAttributes {
 }
 
 impl DetachAttributes {
+    /// The action wired to the application's definitions and revision actor (what
+    /// [`AttributesManager`](crate::AttributesManager) runs).
+    ///
+    /// # Errors
+    ///
+    /// When the [`AttributesServiceProvider`](crate::AttributesServiceProvider) isn't registered.
+    pub async fn from_container() -> laravel::Result<Self> {
+        Ok(crate::manager::AttributesManager::resolved().await?.detach.clone())
+    }
+
     pub(crate) const fn new(record: RecordAttributeRevision) -> Self {
         Self { record }
     }

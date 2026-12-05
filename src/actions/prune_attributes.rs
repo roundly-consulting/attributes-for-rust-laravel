@@ -12,6 +12,12 @@ use crate::models::Attribute;
 pub struct PruneAttributes;
 
 impl PruneAttributes {
+    /// The action (it reads the settings when it runs).
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+
     /// Prunes; returns how many rows went.
     ///
     /// # Errors

@@ -14,6 +14,19 @@ pub struct AttachValidatedAttributes {
 }
 
 impl AttachValidatedAttributes {
+    /// The action wired to the application's definitions and revision actor (what
+    /// [`AttributesManager`](crate::AttributesManager) runs).
+    ///
+    /// # Errors
+    ///
+    /// When the [`AttributesServiceProvider`](crate::AttributesServiceProvider) isn't registered.
+    pub async fn from_container() -> laravel::Result<Self> {
+        Ok(crate::manager::AttributesManager::resolved()
+            .await?
+            .attach_validated
+            .clone())
+    }
+
     pub(crate) const fn new(write_set: WriteAttributeSet) -> Self {
         Self { write_set }
     }

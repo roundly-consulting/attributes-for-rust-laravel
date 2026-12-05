@@ -28,14 +28,14 @@ use crate::value::AttributeValue;
 pub struct AttributesManager {
     registry: Arc<AttributeRegistry>,
     actor: Arc<RevisionActor>,
-    attach: AttachAttribute,
-    attach_many: AttachAttributes,
-    attach_validated: AttachValidatedAttributes,
-    detach: DetachAttributes,
-    detach_except: DetachAttributesExcept,
+    pub(crate) attach: AttachAttribute,
+    pub(crate) attach_many: AttachAttributes,
+    pub(crate) attach_validated: AttachValidatedAttributes,
+    pub(crate) detach: DetachAttributes,
+    pub(crate) detach_except: DetachAttributesExcept,
     prune: PruneAttributes,
-    meta: SyncAttributeMeta,
-    sync: SyncAttributes,
+    pub(crate) meta: SyncAttributeMeta,
+    pub(crate) sync: SyncAttributes,
 }
 
 impl fmt::Debug for AttributesManager {
@@ -77,6 +77,12 @@ impl AttributesManager {
             Arc::new(AttributeRegistry::with(definitions)),
             Arc::new(RevisionActor::default()),
         )
+    }
+
+    /// The application's manager (the provider registers it next to `dyn AttributesApi`), so the
+    /// actions a host builds share its definitions and actor resolver.
+    pub(crate) async fn resolved() -> laravel::Result<laravel::container::Inject<Self>> {
+        laravel::resolve::<Self>().await
     }
 
     async fn row(owner: &Owner, name: &str) -> Result<Option<Attribute>, AttributesError> {
