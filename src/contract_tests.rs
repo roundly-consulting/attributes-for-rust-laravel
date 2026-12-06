@@ -110,7 +110,12 @@ fn every_stored_text_reads_as_the_php_twin_reads_it() {
 
 fn create() -> Application {
     testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), crate::AttributesServiceProvider::new())
-        .with_envs([("APP_KEY", KEY), ("ATTRIBUTES_RUN_MIGRATIONS", "false")])
+        .with_envs([
+            ("APP_KEY", KEY),
+            ("ATTRIBUTES_RUN_MIGRATIONS", "false"),
+            ("ATTRIBUTES_KEY_TYPE", crate::host_key_type()),
+            ("ATTRIBUTES_ACTOR_KEY_TYPE", crate::actor_key_type()),
+        ])
         .create()
 }
 

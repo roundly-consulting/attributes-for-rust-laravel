@@ -8,6 +8,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::keys::{ActorKey, HostKey};
 use crate::value::AttributeType;
 
 /// What a revision records.
@@ -43,8 +44,8 @@ pub struct AttributeRevision {
     pub id: i64,
     /// The owner's morph name.
     pub owner_type: Option<String>,
-    /// The owner's key.
-    pub owner_id: Option<i64>,
+    /// The owner's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
+    pub owner_id: Option<HostKey>,
     /// The attribute name.
     pub name: String,
     /// What changed.
@@ -69,8 +70,9 @@ pub struct AttributeRevision {
     pub deleted_at: Option<Timestamp>,
     /// Who made it: the actor's morph name.
     pub actor_type: Option<String>,
-    /// Who made it: the actor's key.
-    pub actor_id: Option<i64>,
+    /// Who made it: the actor's key (an integer, or a UUID / ULID with the `uuid-actor-keys` /
+    /// `ulid-actor-keys` feature).
+    pub actor_id: Option<ActorKey>,
 }
 
 impl AttributeRevision {

@@ -7,7 +7,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("attributes", |table| {
             table.id();
+            // `ATTRIBUTES_KEY_TYPE`: the crate's `uuid-keys` / `ulid-keys` feature picks the columns.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
             table.nullable_morphs("owner");
+            #[cfg(feature = "uuid-keys")]
+            table.nullable_uuid_morphs("owner");
+            #[cfg(feature = "ulid-keys")]
+            table.nullable_ulid_morphs("owner");
             table.string("name");
             table.text("value").nullable();
             table.string("value_type").nullable().default("string");

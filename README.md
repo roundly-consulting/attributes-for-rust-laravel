@@ -36,7 +36,12 @@ cargo add attributes-for-rust-laravel
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql`
 or `database-sqlite`) completes the build. `ModelRef`, `RefKey`, `async_trait` and the enums'
-`Helpers` are re-exported at the crate root.
+`Helpers` are re-exported at the crate root. Owners or revision actors keyed by UUID or ULID
+(`ATTRIBUTES_KEY_TYPE`, `ATTRIBUTES_ACTOR_KEY_TYPE`) enable their feature in `Cargo.toml`:
+
+```toml
+attributes-for-rust-laravel = { version = "0.1", features = ["uuid-keys", "uuid-actor-keys"] } # or "ulid-…"
+```
 
 ## Usage
 

@@ -1,6 +1,14 @@
 //! The PHP twin's contract fixtures: the two tables, whole-value validation messages and a fixed
 //! scenario's stored rows, revisions (as the API renders them), reads and error messages.
 
+// Integer-keyed owners and actors: the string-key builds run tests/string_keys.rs.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-actor-keys",
+    feature = "ulid-actor-keys"
+)))]
+
 mod common;
 
 use attributes_for_rust_laravel::{

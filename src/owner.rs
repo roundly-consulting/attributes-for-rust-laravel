@@ -13,6 +13,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::definition::AttributeDefinition;
 use crate::error::AttributesError;
 use crate::handle::OwnerAttributes;
+use crate::keys::{self, HostKey};
 use crate::models::{Attribute, AttributeRevision};
 use crate::unique::ScopeValue;
 use crate::value::AttributeValue;
@@ -34,7 +35,7 @@ use crate::writer::AttributeWriter;
 /// product.attach_attribute("rating", 5).await?;
 /// let rating = product.attribute("rating").await?.int();
 /// ```
-pub trait HasAttributes: Model<Key = i64> {
+pub trait HasAttributes: Model<Key = HostKey> {
     /// This model type's own definitions; they override same-named global ones for it.
     fn attribute_definitions() -> Vec<AttributeDefinition> {
         Vec::new()
@@ -179,11 +180,11 @@ pub trait HasAttributes: Model<Key = i64> {
 #[async_trait]
 trait OwnerModel: Send + Sync {
     fn morph(&self) -> &'static str;
-    fn key(&self) -> i64;
+    fn key(&self) -> HostKey;
     fn definitions(&self) -> Vec<AttributeDefinition>;
     fn column(&self, name: &str) -> Option<ScopeValue>;
     async fn lock(&self) -> laravel::Result<bool>;
-    async fn load(&self, key: i64) -> laravel::Result<Option<Owner>>;
+    async fn load(&self, key: HostKey) -> laravel::Result<Option<Owner>>;
 }
 
 struct Typed<M>(M);
@@ -194,7 +195,7 @@ impl<M: HasAttributes> OwnerModel for Typed<M> {
         M::META.morph
     }
 
-    fn key(&self) -> i64 {
+    fn key(&self) -> HostKey {
         *M::META.key.get(&self.0)
     }
 
@@ -223,7 +224,7 @@ impl<M: HasAttributes> OwnerModel for Typed<M> {
             .is_some())
     }
 
-    async fn load(&self, key: i64) -> laravel::Result<Option<Owner>> {
+    async fn load(&self, key: HostKey) -> laravel::Result<Option<Owner>> {
         Ok(query::<M>()
             .filter(M::META.key.eq(key))
             .first()
@@ -264,9 +265,9 @@ impl Owner {
         self.model.morph()
     }
 
-    /// The owner's key.
+    /// The owner's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
     #[must_use]
-    pub fn key(&self) -> i64 {
+    pub fn key(&self) -> HostKey {
         self.model.key()
     }
 
@@ -285,7 +286,7 @@ impl Owner {
 
     /// Whether the owner has a key (a model built in memory has none).
     pub(crate) fn is_saved(&self) -> bool {
-        self.key() > 0
+        keys::is_set(&self.key())
     }
 
     /// The model type's own definitions.
@@ -302,7 +303,7 @@ impl Owner {
     }
 
     /// Another owner of the same model type, by key.
-    pub(crate) async fn load(&self, key: i64) -> laravel::Result<Option<Self>> {
+    pub(crate) async fn load(&self, key: HostKey) -> laravel::Result<Option<Self>> {
         self.model.load(key).await
     }
 }

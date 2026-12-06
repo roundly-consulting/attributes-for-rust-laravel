@@ -1,5 +1,13 @@
 //! The models, their scopes and factories, the events' `Debug` and the error helpers.
 
+// Integer-keyed owners and actors: the string-key builds run tests/string_keys.rs.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-actor-keys",
+    feature = "ulid-actor-keys"
+)))]
+
 mod common;
 
 use attributes_for_rust_laravel::events::{AttributeAttached, AttributeDetached, AttributesSynced};
@@ -84,6 +92,20 @@ async fn the_attribute_factory_builds_every_kind_of_row(app: Application) -> lar
         .create()
         .await?;
     assert_eq!(by_string.owner_id, Some(product.id));
+
+    // Only the canonical spelling names the owner: "05" never names row 5.
+    for spelling in [
+        format!("0{}", product.id),
+        format!("+{}", product.id),
+        format!(" {}", product.id),
+    ] {
+        let padded = package_toolkit_for_rust_laravel::reference::ModelRef::new("product", spelling.as_str());
+        let matched = Attribute::query().filter(Attribute::for_owner(&padded)).count().await?;
+        assert_eq!(matched, 0, "{spelling:?}");
+        let ownerless = Attribute::factory().for_owner(&padded).named("p").create().await?;
+        assert_eq!(ownerless.owner_id, None, "{spelling:?}");
+        ownerless.delete().await?;
+    }
     Ok(())
 }
 

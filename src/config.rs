@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use laravel::config::Section;
 use laravel::context::Context;
-use package_toolkit_for_rust_laravel::config::{ConfigError, Ranged, ensure_one_of};
+use package_toolkit_for_rust_laravel::config::{ConfigError, Ranged};
 
 /// The package's settings, read from the environment.
 ///
@@ -20,11 +20,15 @@ pub struct AttributesConfig {
     #[env("ATTRIBUTES_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the owner columns (`ATTRIBUTES_KEY_TYPE`): only `bigint` is supported.
+    /// The key type of the owner columns (`ATTRIBUTES_KEY_TYPE`: `bigint`, `uuid` or `ulid`). It
+    /// must be the type this build stores: `uuid` and `ulid` need the `uuid-keys` / `ulid-keys`
+    /// feature.
     #[env("ATTRIBUTES_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
-    /// The key type of a revision's actor columns (`ATTRIBUTES_ACTOR_KEY_TYPE`): only `bigint`.
+    /// The key type of a revision's actor columns (`ATTRIBUTES_ACTOR_KEY_TYPE`: `bigint`, `uuid` or
+    /// `ulid`). It must be the type this build stores: `uuid` and `ulid` need the
+    /// `uuid-actor-keys` / `ulid-actor-keys` feature.
     #[env("ATTRIBUTES_ACTOR_KEY_TYPE", default = "bigint")]
     pub actor_key_type: String,
 
@@ -75,27 +79,16 @@ impl AttributesConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`.
+    /// The first problem: a key type other than the one this build stores
+    /// ([`host_key_type`](crate::host_key_type), [`actor_key_type`](crate::actor_key_type)).
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ensure_one_of("attributes.key_type", or_bigint(&self.key_type), &["bigint"])?;
-        ensure_one_of(
-            "attributes.actor_key_type",
-            or_bigint(&self.actor_key_type),
-            &["bigint"],
-        )
+        crate::keys::check_config(&self.key_type, &self.actor_key_type)
     }
 
     /// The default unique scope column, if one is set.
     #[must_use]
     pub fn unique_scope_column(&self) -> Option<&str> {
         Some(self.unique_scope.trim()).filter(|column| !column.is_empty())
-    }
-}
-
-fn or_bigint(value: &str) -> &str {
-    match value.trim() {
-        "" => "bigint",
-        value => value,
     }
 }
 

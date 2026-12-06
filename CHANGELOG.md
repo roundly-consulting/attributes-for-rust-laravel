@@ -8,6 +8,11 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ### Added
 
+- UUID and ULID keys, as in PHP: owners with `uuid-keys` / `ulid-keys` (`ATTRIBUTES_KEY_TYPE`,
+  `HostKey`), revision actors with `uuid-actor-keys` / `ulid-actor-keys`
+  (`ATTRIBUTES_ACTOR_KEY_TYPE`, `ActorKey`), independently; `host_key_type()` / `actor_key_type()`
+  name the build's types, and a mismatched variable stops the boot. CI runs the string-key builds on
+  SQLite and PostgreSQL.
 - `ModelRef`, `RefKey`, `async_trait` and the enums' `Helpers` are re-exported at the crate root.
 - CI runs the doctests.
 - `Owner::with_definitions`: an owner whose definitions depend on its own data (the PHP twin's
@@ -28,6 +33,8 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ### Fixed
 
+- `Attribute::for_owner` and the factory's `for_owner` read an owner key only in its canonical
+  spelling: `"05"`, `"+5"` and `" 5"` no longer name owner 5.
 - Exponent numbers read as dates the way Carbon reads them (`1e3` is `1970-01-01T00:00:04Z`), and
   compact `Ymd` / `YmdHis` digits are dates, matching the PHP twin.
 - The `datetime` type rule is Laravel's `date` rule: a timestamp or exponent number (`-5.5`, `1e3`,

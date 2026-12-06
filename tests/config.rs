@@ -1,5 +1,13 @@
 //! The settings: defaults, spellings, and the values that stop the application.
 
+// Integer-keyed owners and actors: the string-key builds run tests/string_keys.rs.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-actor-keys",
+    feature = "ulid-actor-keys"
+)))]
+
 mod common;
 
 use attributes_for_rust_laravel::{Attribute, AttributesConfig, Flag};
@@ -109,5 +117,20 @@ async fn an_unsupported_key_type_stops_the_boot() {
             .err()
             .map_or_else(String::new, |error| error.to_string());
         assert!(error.contains(named), "{key}={value}: {error}");
+        assert!(error.contains("expected bigint"), "{error}");
+        assert!(error.contains("feature for another"), "{error}");
     }
+    let error = common::app_with(Vec::new(), &[("ATTRIBUTES_KEY_TYPE", "string")])
+        .boot()
+        .await
+        .err()
+        .map_or_else(String::new, |error| error.to_string());
+    assert!(error.contains("attributes.key_type"), "{error}");
+    let upper = common::app_with(
+        Vec::new(),
+        &[("ATTRIBUTES_KEY_TYPE", " BIGINT "), ("ATTRIBUTES_ACTOR_KEY_TYPE", "")],
+    )
+    .boot()
+    .await;
+    assert!(upper.is_ok(), "the build's key type in any case boots");
 }

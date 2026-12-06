@@ -3,10 +3,11 @@
 use laravel::db::{Condition, col};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 
 use crate::error::AttributesError;
+use crate::keys::{self, HostKey};
 use crate::value::{AttributeType, AttributeValue};
 
 /// One attached attribute: the owner, the name, the stored value in its column form (ciphertext
@@ -18,8 +19,8 @@ pub struct Attribute {
     pub id: i64,
     /// The owner's morph name.
     pub owner_type: Option<String>,
-    /// The owner's key.
-    pub owner_id: Option<i64>,
+    /// The owner's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
+    pub owner_id: Option<HostKey>,
     /// The attribute name.
     pub name: String,
     /// The stored value (ciphertext when [`is_encrypted`](Self::is_encrypted)); `None` for null.
@@ -54,14 +55,15 @@ impl Attribute {
         col("attributes.deleted_at").is_not_null()
     }
 
-    /// The rows of `owner` (the PHP `forOwner` scope).
+    /// The rows of `owner` (the PHP `forOwner` scope). A key this build doesn't store, or a
+    /// non-canonical spelling of one (`"05"`), matches nothing.
     #[must_use]
     pub fn for_owner(owner: &ModelRef) -> Condition {
-        let id = match &owner.id {
-            RefKey::Int(id) => Some(*id),
-            RefKey::String(id) => id.parse().ok(),
-        };
-        Self::owner_type.eq(owner.kind.clone()) & Self::owner_id.eq(id)
+        let of_type = Self::owner_type.eq(owner.kind.clone());
+        match keys::parse(&owner.id) {
+            Some(id) => of_type & Self::owner_id.eq(Some(id)),
+            None => of_type & Self::owner_id.is_null() & Self::owner_id.is_not_null(),
+        }
     }
 
     /// The rows named `name` (the PHP `forName` scope).
@@ -150,14 +152,11 @@ impl AttributeFactory {
         })
     }
 
-    /// A row of `owner`.
+    /// A row of `owner` (owner-less when its key isn't a canonical key of this build).
     #[must_use]
     pub fn for_owner(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = match &owner.id {
-            RefKey::Int(id) => Some(*id),
-            RefKey::String(id) => id.parse().ok(),
-        };
+        let id = keys::parse(&owner.id);
         self.state(move |row, _| row.owner_type(Some(kind.clone())).owner_id(id))
     }
 

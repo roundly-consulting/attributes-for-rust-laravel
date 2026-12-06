@@ -1,6 +1,14 @@
 //! Unique values: per owner type, global, within a scope (a config column or a resolver), legacy
 //! rows without a hash, and encrypted unique values.
 
+// Integer-keyed owners and actors: the string-key builds run tests/string_keys.rs.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-actor-keys",
+    feature = "ulid-actor-keys"
+)))]
+
 mod common;
 
 use attributes_for_rust_laravel::{

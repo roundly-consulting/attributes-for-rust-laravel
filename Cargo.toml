@@ -30,6 +30,15 @@ mysql = [
     "package-toolkit-for-rust-laravel/mysql",
 ]
 
+## Owners keyed by UUID (`ATTRIBUTES_KEY_TYPE=uuid`) instead of an integer.
+uuid-keys = []
+## Owners keyed by ULID (`ATTRIBUTES_KEY_TYPE=ulid`) instead of an integer.
+ulid-keys = []
+## Revision actors keyed by UUID (`ATTRIBUTES_ACTOR_KEY_TYPE=uuid`) instead of an integer.
+uuid-actor-keys = []
+## Revision actors keyed by ULID (`ATTRIBUTES_ACTOR_KEY_TYPE=ulid`) instead of an integer.
+ulid-actor-keys = []
+
 [package.metadata.docs.rs]
 features = ["sqlite"]
 

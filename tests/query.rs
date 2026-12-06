@@ -1,5 +1,13 @@
 //! The owner-side query scopes: typed equality, lists, ranges, presence and ordering.
 
+// Integer-keyed owners and actors: the string-key builds run tests/string_keys.rs.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-actor-keys",
+    feature = "ulid-actor-keys"
+)))]
+
 mod common;
 
 use attributes_for_rust_laravel::{AttributeDefinition, AttributeType, AttributeValue, HasAttributes};

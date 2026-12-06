@@ -1,7 +1,7 @@
 //! The console commands, with the PHP twin's names, arguments, options and messages.
 
 use laravel::console::{Console, command};
-use package_toolkit_for_rust_laravel::reference::parse_int_key;
+use package_toolkit_for_rust_laravel::reference::RefKey;
 
 use crate::actions::cutoff;
 use crate::config::AttributesConfig;
@@ -21,7 +21,7 @@ pub async fn list(
     console: &mut Console,
 ) -> laravel::Result<u8> {
     // Only the canonical spelling names a key: `05`, `+5` and ` 5` aren't row 5.
-    let rows = match parse_int_key(&owner_id) {
+    let rows = match crate::keys::parse(&RefKey::from(owner_id.as_str())) {
         Some(id) => {
             Attribute::query()
                 .filter(

@@ -10,6 +10,7 @@ use std::sync::{Arc, RwLock};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::AttributesError;
+use crate::keys::{self, ActorKey};
 
 tokio::task_local! {
     static NAMED: Option<ModelRef>;
@@ -58,10 +59,11 @@ pub(crate) async fn named<T>(actor: Option<ModelRef>, work: impl Future<Output =
     NAMED.scope(actor, work).await
 }
 
-/// The actor, refused unless its key is a positive integer (the revision's `actor_id` column is
-/// a `bigint`).
+/// The actor, refused unless its key is one the revision's `actor_id` column holds, in its
+/// canonical spelling: a positive integer, or a UUID / ULID with the `uuid-actor-keys` /
+/// `ulid-actor-keys` feature.
 pub(crate) fn checked(actor: ModelRef) -> Result<ModelRef, AttributesError> {
-    if actor.int_key().is_some_and(|id| id > 0) {
+    if key(&actor).is_some() {
         Ok(actor)
     } else {
         Err(AttributesError::InvalidActor {
@@ -70,25 +72,44 @@ pub(crate) fn checked(actor: ModelRef) -> Result<ModelRef, AttributesError> {
     }
 }
 
-/// The actor's integer key.
-pub(crate) fn key(actor: &ModelRef) -> Option<i64> {
-    actor.int_key()
+/// The actor's key as the `actor_id` column stores it (a positive integer by default).
+pub(crate) fn key(actor: &ModelRef) -> Option<ActorKey> {
+    let id = keys::parse_actor(&actor.id)?;
+    #[cfg(not(any(feature = "ulid-actor-keys", feature = "uuid-actor-keys")))]
+    {
+        (id > 0).then_some(id)
+    }
+    #[cfg(any(feature = "ulid-actor-keys", feature = "uuid-actor-keys"))]
+    {
+        Some(id)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Actor `n` with a key of this build's actor type.
+    fn user(n: u8) -> ModelRef {
+        if cfg!(feature = "uuid-actor-keys") {
+            ModelRef::new("user", format!("00000000-0000-7000-8000-0000000000{n:02}"))
+        } else if cfg!(feature = "ulid-actor-keys") {
+            ModelRef::new("user", format!("01HZY3M5Q8V2N4K6R9T0W1X2{n:02}"))
+        } else {
+            ModelRef::new("user", i64::from(n))
+        }
+    }
+
     #[tokio::test]
     async fn a_named_actor_stays_in_its_scope() {
         let actors = RevisionActor::default();
-        actors.resolve_using(Some(Arc::new(|| Some(ModelRef::new("user", 9)))));
-        let inside = named(Some(ModelRef::new("user", 1)), async { actors.current() }).await;
-        assert_eq!(inside.ok().flatten(), Some(ModelRef::new("user", 1)));
+        actors.resolve_using(Some(Arc::new(|| Some(user(9)))));
+        let inside = named(Some(user(1)), async { actors.current() }).await;
+        assert_eq!(inside.ok().flatten(), Some(user(1)));
         let nobody = named(None, async { actors.current() }).await;
         assert_eq!(nobody.ok().flatten(), None);
-        assert_eq!(actors.current().ok().flatten(), Some(ModelRef::new("user", 9)));
-        let spawned = named(Some(ModelRef::new("user", 1)), async {
+        assert_eq!(actors.current().ok().flatten(), Some(user(9)));
+        let spawned = named(Some(user(1)), async {
             tokio::spawn(async { NAMED.try_with(Clone::clone).is_ok() })
                 .await
                 .unwrap_or(true)
@@ -100,8 +121,11 @@ mod tests {
         actors.resolve_using(None);
         assert_eq!(actors.current().ok().flatten(), None);
         assert!(format!("{actors:?}").contains("false"));
-        assert_eq!(key(&ModelRef::new("user", "7")), Some(7));
-        assert!(checked(ModelRef::new("user", "7")).is_ok());
+        #[cfg(not(any(feature = "ulid-actor-keys", feature = "uuid-actor-keys")))]
+        {
+            assert_eq!(key(&ModelRef::new("user", "7")), Some(7));
+            assert!(checked(ModelRef::new("user", "7")).is_ok());
+        }
     }
 
     #[test]
