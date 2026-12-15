@@ -8,6 +8,8 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ### Fixed
 
+- Whole-set writes for an owner model on another connection (`#[model(connection = …)]`) take its row lock in a
+  transaction on that connection, held until the write commits, so the lock no longer releases at once.
 - A write for an owner whose row doesn't exist (built in memory with a made-up key, or a stale copy of a deleted
   one) fails with `UnsavedOwner` instead of storing an orphan row, with or without whole-set validation.
 - A unique scope on a UUID or ULID owner column (`unique_within("team_id")`, `ATTRIBUTES_UNIQUE_SCOPE`) resolves

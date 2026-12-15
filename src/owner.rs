@@ -180,6 +180,7 @@ pub trait HasAttributes: Model<Key = HostKey> {
 #[async_trait]
 trait OwnerModel: Send + Sync {
     fn morph(&self) -> &'static str;
+    fn connection(&self) -> Option<&'static str>;
     fn key(&self) -> HostKey;
     fn definitions(&self) -> Vec<AttributeDefinition>;
     fn column(&self, name: &str) -> Option<ScopeValue>;
@@ -194,6 +195,10 @@ struct Typed<M>(M);
 impl<M: HasAttributes> OwnerModel for Typed<M> {
     fn morph(&self) -> &'static str {
         M::META.morph
+    }
+
+    fn connection(&self) -> Option<&'static str> {
+        M::META.connection
     }
 
     fn key(&self) -> HostKey {
@@ -271,6 +276,11 @@ impl Owner {
     #[must_use]
     pub fn morph(&self) -> &'static str {
         self.model.morph()
+    }
+
+    /// The owner model's own connection (`None`: the default one).
+    pub(crate) fn connection(&self) -> Option<&'static str> {
+        self.model.connection()
     }
 
     /// The owner's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
