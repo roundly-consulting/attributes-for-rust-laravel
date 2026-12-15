@@ -54,7 +54,7 @@ impl WriteAttributeSet {
             .iter()
             .map(|item| (item.name.clone(), item.value.clone()))
             .collect();
-        Box::pin(locked(owner, async || {
+        Box::pin(locked(owner, data.first().map(|item| item.name.as_str()), async || {
             self.registry
                 .assert_writable_set(owner, &values, sync.is_some())
                 .await?;

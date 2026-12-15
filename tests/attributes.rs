@@ -475,3 +475,77 @@ async fn hosts_build_every_action_from_the_container(app: Application) -> larave
     assert_eq!(PruneAttributes::new().execute(Some(0)).await?, 0);
     Ok(())
 }
+
+fn ghost_app(whole_set: &str) -> Application {
+    common::app_with(
+        vec![
+            AttributeDefinition::new("sku", AttributeType::String)
+                .unique(attributes_for_rust_laravel::UniqueScope::Global),
+            AttributeDefinition::new("color", AttributeType::String),
+        ],
+        &[("ATTRIBUTES_VALIDATE_WHOLE_SET", whole_set)],
+    )
+}
+
+fn create_ghost() -> Application {
+    ghost_app("false")
+}
+
+fn create_ghost_whole_set() -> Application {
+    ghost_app("true")
+}
+
+/// A product whose row is gone (a stale copy of a deleted one).
+async fn ghost() -> laravel::Result<Product> {
+    let product = common::product().await?;
+    laravel::db::table("products")
+        .filter(laravel::db::col("id").eq(product.id))
+        .delete()
+        .await?;
+    Ok(product)
+}
+
+async fn refuses_every_write_to_a_ghost() -> laravel::Result<()> {
+    let product = ghost().await?;
+    let owner = Owner::new(&product);
+    let api = attributes().await?;
+    let unsaved = |result: Result<_, AttributesError>| matches!(result, Err(AttributesError::UnsavedOwner { .. }));
+    assert!(unsaved(product.attach_attribute("sku", "X").await.map(|_| ())));
+    assert!(unsaved(
+        api.set(&owner, AttributeData::new("sku", "X")).await.map(|_| ())
+    ));
+    assert!(unsaved(
+        api.set_many(&owner, vec![AttributeData::new("sku", "X")])
+            .await
+            .map(|_| ())
+    ));
+    assert!(unsaved(
+        api.set_validated(&owner, vec![AttributeData::new("sku", "X")])
+            .await
+            .map(|_| ())
+    ));
+    assert!(unsaved(
+        api.sync(&owner, vec![AttributeData::new("sku", "X")], false)
+            .await
+            .map(|_| ())
+    ));
+    assert!(unsaved(
+        api.set_meta(&owner, "color", Some(json!({"a": 1}))).await.map(|_| ())
+    ));
+    assert_eq!(Attribute::query().count().await?, 0);
+    // A real product can still take the value.
+    common::product().await?.attach_attribute("sku", "X").await?;
+    Ok(())
+}
+
+#[laravel::test(app = create_ghost)]
+async fn a_missing_owner_row_is_refused(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    refuses_every_write_to_a_ghost().await
+}
+
+#[laravel::test(app = create_ghost_whole_set)]
+async fn a_missing_owner_row_is_refused_under_whole_set_validation(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    refuses_every_write_to_a_ghost().await
+}

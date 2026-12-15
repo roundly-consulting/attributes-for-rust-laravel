@@ -8,6 +8,8 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ### Fixed
 
+- A write for an owner whose row doesn't exist (built in memory with a made-up key, or a stale copy of a deleted
+  one) fails with `UnsavedOwner` instead of storing an orphan row, with or without whole-set validation.
 - A unique scope on a UUID or ULID owner column (`unique_within("team_id")`, `ATTRIBUTES_UNIQUE_SCOPE`) resolves
   to the column's text (a ULID lower case, as PHP stores it) instead of failing with `UnresolvedScope`.
 

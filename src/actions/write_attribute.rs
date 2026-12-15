@@ -43,7 +43,9 @@ impl WriteAttribute {
         data: &AttributeData,
         meta_only: bool,
     ) -> Result<Attribute, AttributesError> {
-        if !owner.is_saved() {
+        // PHP refuses an owner that doesn't exist (`! $owner->exists`); a stale copy of a deleted
+        // owner would otherwise leave an orphan row holding a unique value for good.
+        if !owner.is_saved() || !owner.exists().await? {
             return Err(AttributesError::UnsavedOwner {
                 name: data.name.clone(),
                 owner: owner.morph().to_owned(),

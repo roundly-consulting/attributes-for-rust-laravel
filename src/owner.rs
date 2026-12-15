@@ -184,6 +184,7 @@ trait OwnerModel: Send + Sync {
     fn definitions(&self) -> Vec<AttributeDefinition>;
     fn column(&self, name: &str) -> Option<ScopeValue>;
     async fn lock(&self) -> laravel::Result<bool>;
+    async fn exists(&self) -> laravel::Result<bool>;
     async fn load(&self, key: HostKey) -> laravel::Result<Option<Owner>>;
 }
 
@@ -225,6 +226,10 @@ impl<M: HasAttributes> OwnerModel for Typed<M> {
             .first()
             .await?
             .is_some())
+    }
+
+    async fn exists(&self) -> laravel::Result<bool> {
+        query::<M>().filter(M::META.key.eq(self.key())).exists().await
     }
 
     async fn load(&self, key: HostKey) -> laravel::Result<Option<Owner>> {
@@ -303,6 +308,12 @@ impl Owner {
     /// Locks the owner's row (`select … for update`); `false` when it doesn't exist.
     pub(crate) async fn lock(&self) -> laravel::Result<bool> {
         self.model.lock().await
+    }
+
+    /// Whether the owner's row exists (a stale copy of a deleted owner, or one built in memory
+    /// with a made-up key, has none).
+    pub(crate) async fn exists(&self) -> laravel::Result<bool> {
+        self.model.exists().await
     }
 
     /// Another owner of the same model type, by key.

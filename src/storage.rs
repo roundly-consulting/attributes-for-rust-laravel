@@ -27,13 +27,22 @@ where
 }
 
 /// [`transaction`], with the owner's row locked first, so whole-set writes on one owner run one
-/// at a time (the PHP `OwnerTransaction::runLocked`).
-pub(crate) async fn locked<T, F>(owner: &crate::Owner, work: F) -> Result<T, AttributesError>
+/// at a time (the PHP `OwnerTransaction::runLocked`). An owner whose row is gone is refused as
+/// unsaved, naming `name` (the first attribute written).
+pub(crate) async fn locked<T, F>(owner: &crate::Owner, name: Option<&str>, work: F) -> Result<T, AttributesError>
 where
     F: AsyncFnOnce() -> Result<T, AttributesError>,
 {
     transaction(async || {
-        owner.lock().await.map_err(AttributesError::from)?;
+        let found = owner.lock().await.map_err(AttributesError::from)?;
+        if let Some(name) = name
+            && !found
+        {
+            return Err(AttributesError::UnsavedOwner {
+                name: name.to_owned(),
+                owner: owner.morph().to_owned(),
+            });
+        }
         work().await
     })
     .await
