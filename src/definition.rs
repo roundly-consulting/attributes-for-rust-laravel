@@ -63,7 +63,7 @@ type Resolver = Arc<dyn Fn(&Owner) -> Option<ScopeValue> + Send + Sync>;
 /// How a `scope`-unique definition finds the owner's scope.
 #[derive(Clone)]
 pub enum ScopeResolver {
-    /// A column of the owner model (`team_id`): its integer or text value.
+    /// A column of the owner model (`team_id`): its integer, text, UUID or ULID value.
     Column(String),
     /// A function of the owner.
     Using(Resolver),

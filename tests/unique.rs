@@ -249,3 +249,35 @@ async fn non_unique_definitions_allow_repeats(app: Application) -> laravel::Resu
     assert_eq!(r(&one).kind, "product");
     Ok(())
 }
+
+#[laravel::test(app = create)]
+async fn uuid_and_ulid_scope_columns_resolve_as_text(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let team = laravel::str::uuid();
+    let batch = laravel::str::ulid();
+    let gadget = create!(common::Gadget {
+        team_id: Some(team),
+        batch: Some(batch),
+    })
+    .await?;
+    let owner = Owner::new(&gadget);
+    assert_eq!(owner.column("team_id"), Some(ScopeValue::String(team.to_string())));
+    // PHP's `HasUlids` stores (and reads back) a ULID lower case.
+    assert_eq!(
+        owner.column("batch"),
+        Some(ScopeValue::String(batch.to_string().to_lowercase()))
+    );
+
+    let mate = create!(common::Gadget { team_id: Some(team) }).await?;
+    let stranger = create!(common::Gadget {
+        team_id: Some(laravel::str::uuid())
+    })
+    .await?;
+    gadget.attach_attribute("badge", "G1").await?;
+    assert_eq!(
+        duplicate(mate.attach_attribute("badge", "G1").await),
+        UniqueScope::Scope
+    );
+    stranger.attach_attribute("badge", "G1").await?;
+    Ok(())
+}

@@ -211,6 +211,9 @@ impl<M: HasAttributes> OwnerModel for Typed<M> {
             Column::SmallInteger(value) => value.map(|value| ScopeValue::Int(i64::from(value))),
             Column::UnsignedInteger(value) => value.and_then(|value| i64::try_from(value).ok()).map(ScopeValue::Int),
             Column::Text(value) => value.map(|value| ScopeValue::String(value.into_owned())),
+            Column::Uuid(value) => value.map(|value| ScopeValue::String(value.to_string())),
+            // Lower case, as PHP's `HasUlids` stores (and reads back) a ULID, so scope hashes match.
+            Column::Ulid(value) => value.map(|value| ScopeValue::String(value.to_string().to_lowercase())),
             _ => None,
         }
     }
@@ -277,8 +280,8 @@ impl Owner {
         ModelRef::new(self.morph(), self.key())
     }
 
-    /// The value of one of the owner model's integer or text columns (`team_id`), for a unique
-    /// scope.
+    /// The value of one of the owner model's integer, text, UUID or ULID columns (`team_id`), for a
+    /// unique scope (a UUID or ULID as lower-case text, as PHP reads it).
     #[must_use]
     pub fn column(&self, name: &str) -> Option<ScopeValue> {
         self.model.column(name)

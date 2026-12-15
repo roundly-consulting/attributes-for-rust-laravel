@@ -46,6 +46,18 @@ impl HasAttributes for Team {
     }
 }
 
+/// An owner whose scope columns are a UUID (`team_id`) and a ULID (`batch`).
+#[model(table = "gadgets", morph = "gadget")]
+pub struct Gadget {
+    pub id: i64,
+    pub team_id: Option<laravel::str::Uuid>,
+    pub batch: Option<laravel::str::Ulid>,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+}
+
+impl HasAttributes for Gadget {}
+
 #[model(table = "users", morph = "user")]
 pub struct User {
     pub id: i64,

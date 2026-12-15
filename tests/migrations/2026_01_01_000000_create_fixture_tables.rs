@@ -23,5 +23,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("tenant").nullable();
             table.timestamps();
         })
+        .await?;
+    tx.schema()
+        .create("gadgets", |table| {
+            table.id();
+            table.uuid("team_id").nullable();
+            table.ulid("batch").nullable();
+            table.timestamps();
+        })
         .await
 }

@@ -6,6 +6,11 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ## Unreleased
 
+### Fixed
+
+- A unique scope on a UUID or ULID owner column (`unique_within("team_id")`, `ATTRIBUTES_UNIQUE_SCOPE`) resolves
+  to the column's text (a ULID lower case, as PHP stores it) instead of failing with `UnresolvedScope`.
+
 ### Added
 
 - UUID and ULID keys, as in PHP: owners with `uuid-keys` / `ulid-keys` (`ATTRIBUTES_KEY_TYPE`,
