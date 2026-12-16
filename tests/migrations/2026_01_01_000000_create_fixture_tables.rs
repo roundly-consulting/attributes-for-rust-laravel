@@ -22,6 +22,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("team_id").nullable();
             table.string("tenant").nullable();
             table.timestamps();
+            table.timestamp("deleted_at").nullable();
         })
         .await?;
     tx.schema()

@@ -12,6 +12,9 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 - With `ulid-keys` / `ulid-actor-keys`, `HostKey` / `ActorKey` are the toolkit's `LowerUlid`: `owner_id`
   and `actor_id` are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the PHP twin
   wrote match on PostgreSQL and SQLite.
+- `HasAttributes` now requires `SoftDeletable` (re-exported from the toolkit). A trashed owner's legacy
+  row (stored before its definition became unique) no longer holds its value within a scope, as PHP's
+  `with('owner')` loads no trashed owner under `SoftDeletes`.
 
 ### Fixed
 

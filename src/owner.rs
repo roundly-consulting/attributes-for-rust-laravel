@@ -7,7 +7,7 @@ use std::sync::Arc;
 use laravel::db::{Builder, Condition, Value as Column};
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::async_trait;
-use package_toolkit_for_rust_laravel::database::query;
+use package_toolkit_for_rust_laravel::database::{SoftDeletable, query, query_without_trashed};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::definition::AttributeDefinition;
@@ -20,7 +20,8 @@ use crate::value::AttributeValue;
 use crate::writer::AttributeWriter;
 
 /// A host model attributes attach to (the PHP `HasAttributes` concern). Every method goes through
-/// [`attributes()`](crate::attributes), so a fake sees each call.
+/// [`attributes()`](crate::attributes), so a fake sees each call. It is [`SoftDeletable`]: a trashed
+/// owner holds no legacy unique value for another owner, as PHP's `with('owner')` loads none.
 ///
 /// ```ignore
 /// #[model]
@@ -32,10 +33,12 @@ use crate::writer::AttributeWriter;
 ///     }
 /// }
 ///
+/// impl SoftDeletable for Product {} // or `const DELETED_AT` for a soft-deleted model
+///
 /// product.attach_attribute("rating", 5).await?;
 /// let rating = product.attribute("rating").await?.int();
 /// ```
-pub trait HasAttributes: Model<Key = HostKey> {
+pub trait HasAttributes: Model<Key = HostKey> + SoftDeletable {
     /// This model type's own definitions; they override same-named global ones for it.
     fn attribute_definitions() -> Vec<AttributeDefinition> {
         Vec::new()
@@ -237,8 +240,9 @@ impl<M: HasAttributes> OwnerModel for Typed<M> {
         query::<M>().filter(M::META.key.eq(self.key())).exists().await
     }
 
+    /// A trashed owner is none, as PHP's eager-loaded `owner` relation under `SoftDeletes`.
     async fn load(&self, key: HostKey) -> laravel::Result<Option<Owner>> {
-        Ok(query::<M>()
+        Ok(query_without_trashed::<M>()
             .filter(M::META.key.eq(key))
             .first()
             .await?

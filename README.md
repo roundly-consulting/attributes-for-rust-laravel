@@ -49,7 +49,8 @@ Register the provider with your definitions and opt a model in:
 
 ```rust
 use attributes_for_rust_laravel::{
-    AttributeData, AttributeDefinition, AttributeType, AttributesServiceProvider, HasAttributes, UniqueScope,
+    AttributeData, AttributeDefinition, AttributeType, AttributesServiceProvider, HasAttributes, SoftDeletable,
+    UniqueScope,
 };
 use laravel::validation::Rule;
 
@@ -62,6 +63,7 @@ Application::configure().with_providers(|providers| {
 });
 
 impl HasAttributes for Product {}
+impl SoftDeletable for Product {} // or `const DELETED_AT` for a soft-deleted model
 ```
 
 Then read, write and query attributes:

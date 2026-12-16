@@ -16,8 +16,8 @@ use std::sync::Arc;
 
 use attributes_for_rust_laravel::{
     ActorKey, Attribute, AttributeDefinition, AttributeRevisionResource, AttributeType, AttributesError,
-    AttributesServiceProvider, HasAttributes, HostKey, ModelRef, RefKey, UniqueScope, actor_key_type, attributes,
-    host_key_type,
+    AttributesServiceProvider, HasAttributes, HostKey, ModelRef, RefKey, SoftDeletable, UniqueScope, actor_key_type,
+    attributes, host_key_type,
 };
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
@@ -38,6 +38,8 @@ pub struct Gadget {
 }
 
 impl HasAttributes for Gadget {}
+
+impl SoftDeletable for Gadget {}
 
 /// A revision actor keyed by the build's actor key.
 #[model(table = "agents", morph = "agent")]

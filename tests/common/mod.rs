@@ -3,7 +3,9 @@
 
 #![allow(dead_code)]
 
-use attributes_for_rust_laravel::{AttributeDefinition, AttributeType, AttributesServiceProvider, HasAttributes};
+use attributes_for_rust_laravel::{
+    AttributeDefinition, AttributeType, AttributesServiceProvider, HasAttributes, SoftDeletable,
+};
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
@@ -30,6 +32,11 @@ pub struct Product {
 
 impl HasAttributes for Product {}
 
+/// Soft-deleted, as a PHP model with `SoftDeletes`; the model doesn't map the column.
+impl SoftDeletable for Product {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
+
 #[model(table = "teams", morph = "team")]
 pub struct Team {
     pub id: i64,
@@ -38,6 +45,8 @@ pub struct Team {
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
+
+impl SoftDeletable for Team {}
 
 /// A team defines `rating` as text: its own definition overrides the global one for teams.
 impl HasAttributes for Team {
@@ -57,6 +66,8 @@ pub struct Gadget {
 }
 
 impl HasAttributes for Gadget {}
+
+impl SoftDeletable for Gadget {}
 
 #[model(table = "users", morph = "user")]
 pub struct User {

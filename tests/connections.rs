@@ -12,7 +12,8 @@
 mod common;
 
 use attributes_for_rust_laravel::{
-    Attribute, AttributeData, AttributeDefinition, AttributeType, AttributesError, HasAttributes, Owner, attributes,
+    Attribute, AttributeData, AttributeDefinition, AttributeType, AttributesError, HasAttributes, Owner, SoftDeletable,
+    attributes,
 };
 use laravel::config::database::ConnectionConfig;
 use laravel::model::{create, model};
@@ -38,6 +39,8 @@ pub struct RemoteProduct {
 }
 
 impl HasAttributes for RemoteProduct {}
+
+impl SoftDeletable for RemoteProduct {}
 
 fn create() -> Application {
     common::app_with(

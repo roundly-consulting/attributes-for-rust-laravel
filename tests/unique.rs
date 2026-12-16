@@ -281,3 +281,34 @@ async fn uuid_and_ulid_scope_columns_resolve_as_text(app: Application) -> larave
     stranger.attach_attribute("badge", "G1").await?;
     Ok(())
 }
+
+/// Q25: a legacy row whose owner is trashed doesn't hold its value within a scope, as PHP's
+/// `with('owner')` loads no trashed owner under `SoftDeletes`.
+#[laravel::test(app = create)]
+async fn a_trashed_owners_legacy_row_holds_no_scoped_value(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let one: Product = common::product_in(7).await?;
+    create!(Attribute {
+        owner_type: Some("product".to_owned()),
+        owner_id: Some(one.id),
+        name: "badge".to_owned(),
+        value: Some("B1".to_owned()),
+        value_type: Some("string".to_owned()),
+        is_encrypted: false,
+        unique_hash: None,
+        meta: None,
+        deleted_at: None,
+    })
+    .await?;
+    laravel::db::default_connection()?
+        .query(laravel::db::AssertSqlSafe(format!(
+            "update products set deleted_at = CURRENT_TIMESTAMP where id = {}",
+            one.id
+        )))
+        .statement()
+        .await?;
+    let two: Product = common::product_in(7).await?;
+    two.attach_attribute("badge", "B1").await?;
+    assert_eq!(two.attribute("badge").await?.string().as_deref(), Some("B1"));
+    Ok(())
+}

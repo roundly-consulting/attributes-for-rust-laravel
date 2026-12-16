@@ -18,6 +18,7 @@
 //!
 //! ```ignore
 //! impl HasAttributes for Product {}
+//! impl SoftDeletable for Product {}
 //!
 //! product.attach_attribute("rating", 5).await?;
 //! let attrs = product.attrs().await?;
@@ -83,4 +84,6 @@ pub use writer::AttributeWriter;
 // labels (`Helpers`) without adding the toolkit or the enums crate themselves.
 pub use enums_for_rust_laravel::Helpers;
 pub use package_toolkit_for_rust_laravel::async_trait;
+/// The host-model soft-delete hook every [`HasAttributes`] owner implements (`impl SoftDeletable for Product {}`).
+pub use package_toolkit_for_rust_laravel::database::SoftDeletable;
 pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
