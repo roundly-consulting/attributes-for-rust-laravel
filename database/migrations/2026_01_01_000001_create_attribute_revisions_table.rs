@@ -1,9 +1,9 @@
 //! The audit trail: one row per attach, update, meta change and detach, with the old and new
 //! raw values (ciphertext for encrypted attributes), their types and meta.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("attribute_revisions", |table| {
             table.id();

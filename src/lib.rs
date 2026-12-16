@@ -25,6 +25,9 @@
 //! let rating = attrs.get("rating").await?.int();
 //! ```
 
+// 0.3's database futures nest the manager's `Send` check past rustc's default query depth.
+#![recursion_limit = "256"]
+
 pub mod actions;
 mod actor;
 mod casting;

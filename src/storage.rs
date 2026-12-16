@@ -15,7 +15,7 @@ where
 }
 
 /// [`transaction`] on `connection`.
-async fn transaction_on<T, F>(connection: &db::AnyConnection, work: F) -> Result<T, AttributesError>
+async fn transaction_on<T, F>(connection: &db::Connection, work: F) -> Result<T, AttributesError>
 where
     F: AsyncFnOnce() -> Result<T, AttributesError>,
 {

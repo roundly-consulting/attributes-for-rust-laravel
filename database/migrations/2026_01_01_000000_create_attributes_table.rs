@@ -1,9 +1,9 @@
 //! One row per owner + attribute name (trashed rows included): the stored value, its type,
 //! whether it is encrypted, the unique-index hash and the meta. Soft-deleted through `deleted_at`.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("attributes", |table| {
             table.id();

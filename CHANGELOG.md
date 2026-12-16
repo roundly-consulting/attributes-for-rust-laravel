@@ -6,6 +6,10 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+
 ### Fixed
 
 - Whole-set writes for an owner model on another connection (`#[model(connection = …)]`) take its row lock in a
