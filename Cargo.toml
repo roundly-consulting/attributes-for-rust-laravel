@@ -44,9 +44,9 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
-enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
+crypto-for-rust-laravel = { version = "0.1" }
+enums-for-rust-laravel = { version = "0.1" }
 serde = { version = "1", features = ["derive"] }
 indexmap = "2"
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -57,7 +57,7 @@ tokio = { version = "1", features = ["rt"] }
 # The fixtures hold PHP floats such as 1.0e+25; the default parser reads them a bit off.
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]
