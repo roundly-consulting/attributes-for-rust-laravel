@@ -9,6 +9,9 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys` / `ulid-actor-keys`, `HostKey` / `ActorKey` are the toolkit's `LowerUlid`: `owner_id`
+  and `actor_id` are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the PHP twin
+  wrote match on PostgreSQL and SQLite.
 
 ### Fixed
 

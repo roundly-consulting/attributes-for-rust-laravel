@@ -7,9 +7,10 @@
 //! revision's actor columns (`ATTRIBUTES_ACTOR_KEY_TYPE`), independently, as in PHP. Each
 //! variable must name its build's type or the boot stops.
 
-use laravel::str::{Ulid, Uuid};
+use laravel::str::Uuid;
 use package_toolkit_for_rust_laravel::config::{ConfigError, ensure_one_of};
 use package_toolkit_for_rust_laravel::reference::RefKey;
+use package_toolkit_for_rust_laravel::ulid::LowerUlid;
 
 #[cfg(all(feature = "ulid-keys", feature = "uuid-keys"))]
 compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both");
@@ -19,9 +20,10 @@ compile_error!("enable one of the `ulid-actor-keys` and `uuid-actor-keys` featur
 /// An owner's key as the `owner_id` columns store it: an integer by default.
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// An owner's key as the `owner_id` columns store it (the `ulid-keys` feature).
+/// An owner's key as the `owner_id` columns store it (the `ulid-keys` feature), bound and stored
+/// lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = Ulid;
+pub type HostKey = LowerUlid;
 /// An owner's key as the `owner_id` columns store it (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = Uuid;
@@ -29,9 +31,10 @@ pub type HostKey = Uuid;
 /// A revision actor's key as the `actor_id` column stores it: an integer by default.
 #[cfg(not(any(feature = "ulid-actor-keys", feature = "uuid-actor-keys")))]
 pub type ActorKey = i64;
-/// A revision actor's key as the `actor_id` column stores it (the `ulid-actor-keys` feature).
+/// A revision actor's key as the `actor_id` column stores it (the `ulid-actor-keys` feature),
+/// bound and stored lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-actor-keys")]
-pub type ActorKey = Ulid;
+pub type ActorKey = LowerUlid;
 /// A revision actor's key as the `actor_id` column stores it (the `uuid-actor-keys` feature).
 #[cfg(feature = "uuid-actor-keys")]
 pub type ActorKey = Uuid;
@@ -122,16 +125,11 @@ fn parse_uuid(key: &RefKey) -> Option<Uuid> {
 /// A ULID in its 26 characters, all upper case (as `Ulid` prints it) or all lower case (as PHP's
 /// `HasUlids` stores it); never mixed.
 #[cfg_attr(not(any(feature = "ulid-keys", feature = "ulid-actor-keys", test)), allow(dead_code))]
-fn parse_ulid(key: &RefKey) -> Option<Ulid> {
+fn parse_ulid(key: &RefKey) -> Option<LowerUlid> {
     let RefKey::String(text) = key else {
         return None;
     };
-    if *text != text.to_ascii_uppercase() && *text != text.to_ascii_lowercase() {
-        return None;
-    }
-    text.parse::<Ulid>()
-        .ok()
-        .filter(|ulid| ulid.to_string().eq_ignore_ascii_case(text))
+    text.parse::<LowerUlid>().ok()
 }
 
 /// Whether an owner key names a stored row: a positive integer, or a non-nil UUID / ULID (a model
@@ -143,9 +141,13 @@ pub(crate) fn is_set(key: &HostKey) -> bool {
     {
         *key > 0
     }
-    #[cfg(any(feature = "ulid-keys", feature = "uuid-keys"))]
+    #[cfg(feature = "uuid-keys")]
     {
         !key.is_nil()
+    }
+    #[cfg(feature = "ulid-keys")]
+    {
+        !key.ulid().is_nil()
     }
 }
 
@@ -212,7 +214,10 @@ mod tests {
     fn ulid_keys_are_canonical() {
         let spelled = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
         let parsed = parse_ulid(&RefKey::String(spelled.into()));
-        assert_eq!(parsed.map(|id| id.to_string()).as_deref(), Some(spelled));
+        assert_eq!(
+            parsed.map(|id| id.to_string()).as_deref(),
+            Some(spelled.to_lowercase().as_str())
+        );
         assert_eq!(
             parse_ulid(&RefKey::String(spelled.to_lowercase())),
             parsed,

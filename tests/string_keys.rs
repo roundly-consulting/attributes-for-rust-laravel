@@ -65,7 +65,7 @@ async fn gadget(name: &str) -> laravel::Result<Gadget> {
     });
     #[cfg(feature = "ulid-keys")]
     let made = create!(Gadget {
-        id: laravel::str::ulid(),
+        id: HostKey::from(laravel::str::ulid()),
         name: name
     });
     #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
@@ -81,7 +81,7 @@ async fn agent(name: &str) -> laravel::Result<Agent> {
     });
     #[cfg(feature = "ulid-actor-keys")]
     let made = create!(Agent {
-        id: laravel::str::ulid(),
+        id: ActorKey::from(laravel::str::ulid()),
         name: name
     });
     #[cfg(not(any(feature = "uuid-actor-keys", feature = "ulid-actor-keys")))]
@@ -315,4 +315,40 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
     .boot()
     .await;
     assert!(upper.is_ok(), "the build's key types in any case boot");
+}
+
+/// Q28: ULID owner and actor keys are bound and stored lower case, as PHP's `HasUlids` writes them,
+/// so rows the PHP twin wrote match.
+#[cfg(any(feature = "ulid-keys", feature = "ulid-actor-keys"))]
+#[laravel::test(app = keyed)]
+async fn ulid_keys_are_stored_lower_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = agent("ada").await?;
+    let one = gadget("one").await?;
+    one.attrs().await?.by(Some(ModelRef::of(&ada)))?.set("a", 1).await?;
+    let lower = |rows: Vec<String>| rows.iter().all(|row| *row == row.to_lowercase()) && !rows.is_empty();
+    if cfg!(feature = "ulid-keys") {
+        let gadgets: Vec<String> = laravel::db::table("gadgets").select(["id"]).pluck("id").await?;
+        let owners: Vec<String> = laravel::db::table("attributes")
+            .select(["owner_id"])
+            .pluck("owner_id")
+            .await?;
+        let revisions: Vec<String> = laravel::db::table("attribute_revisions")
+            .select(["owner_id"])
+            .pluck("owner_id")
+            .await?;
+        assert!(
+            lower(gadgets.clone()) && lower(owners) && lower(revisions),
+            "{gadgets:?}"
+        );
+        assert_eq!(one.attrs().await?.get("a").await?.int(), Some(1));
+    }
+    if cfg!(feature = "ulid-actor-keys") {
+        let actors: Vec<String> = laravel::db::table("attribute_revisions")
+            .select(["actor_id"])
+            .pluck("actor_id")
+            .await?;
+        assert!(lower(actors.clone()), "{actors:?}");
+    }
+    Ok(())
 }
