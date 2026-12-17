@@ -67,7 +67,7 @@ async fn gadget(name: &str) -> laravel::Result<Gadget> {
     });
     #[cfg(feature = "ulid-keys")]
     let made = create!(Gadget {
-        id: HostKey::from(laravel::str::ulid()),
+        id: laravel::str::ulid(),
         name: name
     });
     #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
@@ -83,7 +83,7 @@ async fn agent(name: &str) -> laravel::Result<Agent> {
     });
     #[cfg(feature = "ulid-actor-keys")]
     let made = create!(Agent {
-        id: ActorKey::from(laravel::str::ulid()),
+        id: laravel::str::ulid(),
         name: name
     });
     #[cfg(not(any(feature = "uuid-actor-keys", feature = "ulid-actor-keys")))]

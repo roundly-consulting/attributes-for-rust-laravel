@@ -27,7 +27,7 @@ actor. The twin of `attributes-for-laravel`, sharing its tables, stored format a
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add attributes-for-rust-laravel
@@ -40,7 +40,7 @@ or `database-sqlite`) completes the build. `ModelRef`, `RefKey`, `async_trait` a
 (`ATTRIBUTES_KEY_TYPE`, `ATTRIBUTES_ACTOR_KEY_TYPE`) enable their feature in `Cargo.toml`:
 
 ```toml
-attributes-for-rust-laravel = { version = "0.1", features = ["uuid-keys", "uuid-actor-keys"] } # or "ulid-…"
+attributes-for-rust-laravel = { version = "0.2", features = ["uuid-keys", "uuid-actor-keys"] } # or "ulid-…"
 ```
 
 ## Usage

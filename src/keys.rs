@@ -7,10 +7,10 @@
 //! revision's actor columns (`ATTRIBUTES_ACTOR_KEY_TYPE`), independently, as in PHP. Each
 //! variable must name its build's type or the boot stops.
 
-use laravel::str::Uuid;
+use laravel::str::{Ulid, Uuid};
 use package_toolkit_for_rust_laravel::config::{ConfigError, ensure_one_of};
 use package_toolkit_for_rust_laravel::reference::RefKey;
-use package_toolkit_for_rust_laravel::ulid::LowerUlid;
+use package_toolkit_for_rust_laravel::ulid;
 
 #[cfg(all(feature = "ulid-keys", feature = "uuid-keys"))]
 compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both");
@@ -23,7 +23,7 @@ pub type HostKey = i64;
 /// An owner's key as the `owner_id` columns store it (the `ulid-keys` feature), bound and stored
 /// lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = LowerUlid;
+pub type HostKey = Ulid;
 /// An owner's key as the `owner_id` columns store it (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = Uuid;
@@ -34,7 +34,7 @@ pub type ActorKey = i64;
 /// A revision actor's key as the `actor_id` column stores it (the `ulid-actor-keys` feature),
 /// bound and stored lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-actor-keys")]
-pub type ActorKey = LowerUlid;
+pub type ActorKey = Ulid;
 /// A revision actor's key as the `actor_id` column stores it (the `uuid-actor-keys` feature).
 #[cfg(feature = "uuid-actor-keys")]
 pub type ActorKey = Uuid;
@@ -122,14 +122,14 @@ fn parse_uuid(key: &RefKey) -> Option<Uuid> {
     text.parse::<Uuid>().ok().filter(|uuid| uuid.to_string() == *text)
 }
 
-/// A ULID in its 26 characters, all upper case (as `Ulid` prints it) or all lower case (as PHP's
-/// `HasUlids` stores it); never mixed.
+/// A ULID in its 26 characters, all upper case or all lower case (as PHP's `HasUlids` stores it
+/// and `Ulid` prints it); never mixed.
 #[cfg_attr(not(any(feature = "ulid-keys", feature = "ulid-actor-keys", test)), allow(dead_code))]
-fn parse_ulid(key: &RefKey) -> Option<LowerUlid> {
+fn parse_ulid(key: &RefKey) -> Option<Ulid> {
     let RefKey::String(text) = key else {
         return None;
     };
-    text.parse::<LowerUlid>().ok()
+    ulid::parse_one_case(text)
 }
 
 /// Whether an owner key names a stored row: a positive integer, or a non-nil UUID / ULID (a model
@@ -147,7 +147,7 @@ pub(crate) fn is_set(key: &HostKey) -> bool {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        !key.ulid().is_nil()
+        *key != ulid::nil()
     }
 }
 

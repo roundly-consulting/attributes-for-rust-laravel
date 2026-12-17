@@ -4,6 +4,15 @@ All notable changes to `attributes-for-rust-laravel` are documented in this file
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`) and the 0.2 roundly crates.
+- **Breaking:** with `ulid-keys` / `ulid-actor-keys`, `HostKey` / `ActorKey` are `laravel::str::Ulid`
+  (the toolkit's `LowerUlid` is gone). Keys still bind and store lower case; a key given as text is
+  still read all upper or all lower case only, and a mixed-case spelling is still no key.
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed
