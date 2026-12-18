@@ -78,12 +78,30 @@ pub struct User {
     pub updated_at: Option<Timestamp>,
 }
 
+/// Whether the tests run on MySQL.
+pub fn on_mysql() -> bool {
+    std::env::var("DB_CONNECTION").is_ok_and(|connection| connection == "mysql")
+}
+
+/// `name`, a database of its own next to the one in `DATABASE_URL` (PostgreSQL and MySQL).
+pub fn own_database(name: &str) -> String {
+    let url = std::env::var("DATABASE_URL").unwrap_or_default();
+    let (base, database) = url.rsplit_once('/').unwrap_or((url.as_str(), "testing"));
+    format!("{base}/{database}_attributes_{name}")
+}
+
 pub fn on_sqlite() -> bool {
     std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite")
 }
 
 /// The test application with `provider` and extra environment.
 pub fn configure_with(provider: AttributesServiceProvider, envs: &[(&str, &str)]) -> ApplicationBuilder {
+    configure_without_refresh(provider, envs).refresh_database()
+}
+
+/// The test application with `provider` and extra environment, without a per-test database or
+/// transaction.
+pub fn configure_without_refresh(provider: AttributesServiceProvider, envs: &[(&str, &str)]) -> ApplicationBuilder {
     let mut all = vec![
         (
             "DB_CONNECTION".to_owned(),
@@ -99,7 +117,6 @@ pub fn configure_with(provider: AttributesServiceProvider, envs: &[(&str, &str)]
     testing_for_rust_laravel::app::configure(DIR, provider)
         .with_envs(all)
         .with_migrations(fixture_migrations())
-        .refresh_database()
 }
 
 /// The application with `definitions` and extra environment.

@@ -12,8 +12,8 @@
 mod common;
 
 use attributes_for_rust_laravel::{
-    Attribute, AttributeData, AttributeDefinition, AttributeType, AttributesError, HasAttributes, Owner, SoftDeletable,
-    attributes,
+    Attribute, AttributeData, AttributeDefinition, AttributeType, AttributesError, AttributesServiceProvider,
+    HasAttributes, Owner, SoftDeletable, attributes,
 };
 use laravel::config::database::ConnectionConfig;
 use laravel::model::{create, model};
@@ -42,26 +42,38 @@ impl HasAttributes for RemoteProduct {}
 
 impl SoftDeletable for RemoteProduct {}
 
+/// MySQL commits the test's transaction at the first DDL statement (the second database's
+/// migrations), so there the test runs on a database of its own, without one.
 fn create() -> Application {
-    common::app_with(
-        vec![
-            AttributeDefinition::new("color", AttributeType::String),
-            AttributeDefinition::new("size", AttributeType::Integer),
-        ],
-        &[("ATTRIBUTES_VALIDATE_WHOLE_SET", "true")],
-    )
+    let definitions = vec![
+        AttributeDefinition::new("color", AttributeType::String),
+        AttributeDefinition::new("size", AttributeType::Integer),
+    ];
+    let envs = [("ATTRIBUTES_VALIDATE_WHOLE_SET", "true")];
+    if !common::on_mysql() {
+        return common::app_with(definitions, &envs);
+    }
+    let mut provider = AttributesServiceProvider::new();
+    for definition in definitions {
+        provider = provider.define(definition);
+    }
+    let database = common::own_database("connections");
+    common::configure_without_refresh(provider, &[envs[0], ("DATABASE_URL", database.as_str())]).create()
 }
 
-/// A second database with every table: in memory on SQLite, a database of its own on PostgreSQL.
+/// A second database with every table: in memory on SQLite, a database of its own on PostgreSQL and MySQL.
 async fn secondary(app: &Application) -> laravel::Result<()> {
     let url = match std::env::var("DATABASE_URL") {
         Ok(base) if !common::on_sqlite() => {
             // Outside the test's transaction: CREATE DATABASE can't run inside one.
             let admin = laravel::db::manager().connect(ConnectionConfig::new(base.clone()))?;
-            admin
-                .query("drop database if exists attributes_secondary with (force)")
-                .statement()
-                .await?;
+            // PostgreSQL drops a database other sessions still hold only with `force`; MySQL has no such clause.
+            let drop = if common::on_mysql() {
+                "drop database if exists attributes_secondary"
+            } else {
+                "drop database if exists attributes_secondary with (force)"
+            };
+            admin.query(drop).statement().await?;
             admin.query("create database attributes_secondary").statement().await?;
             let (server, _) = base.rsplit_once('/').expect("a database URL");
             format!("{server}/attributes_secondary")
@@ -77,6 +89,9 @@ async fn secondary(app: &Application) -> laravel::Result<()> {
 
 #[laravel::test(app = create)]
 async fn an_owner_on_another_connection_writes_its_whole_set(app: Application) -> laravel::Result<()> {
+    if common::on_mysql() {
+        app.command("migrate:fresh --force").await.assert_successful();
+    }
     secondary(&app).await?;
     let product = create!(RemoteProduct {}).await?;
     let owner = Owner::new(&product);
